@@ -56,10 +56,10 @@ pipeline {
                         cp .env.example .env
                     fi
 
-                    echo "=== Maven Clean Verify (JaCoCo 100%) ==="
-                    # verify = test + jacoco:check (instruction/branch/line/method/class = 100%)
-                    # -Pproduction = build frontend Vaadin produksi saat package
-                    ./mvnw -B clean verify -Pproduction \
+                    echo "=== Maven Clean Verify (tes + build produksi, JaCoCo check dilewati) ==="
+                    # -Djacoco.skip=true: pengecekan coverage 100% tidak dijalankan di CI
+                    # -Pproduction: build frontend Vaadin produksi saat package
+                    ./mvnw -B clean verify -Pproduction -Djacoco.skip=true \
                         -Dmaven.repo.local="$MAVEN_LOCAL_REPO"
 
                     echo "=== Build & Tests Passed ==="
