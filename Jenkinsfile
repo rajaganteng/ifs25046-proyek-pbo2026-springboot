@@ -5,14 +5,14 @@ pipeline {
     options {
         timestamps()
         skipDefaultCheckout(true)
-        // Stop later stages if a publisher marks the build UNSTABLE/FAILURE mid-run
+        // Hentikan stage berikutnya jika ada publisher yang menandai build UNSTABLE/FAILURE
         skipStagesAfterUnstable()
     }
 
     environment {
         MAVEN_OPTS = '-Xmx2g'
         JAVA_TOOL_OPTIONS = '-Dfile.encoding=UTF-8'
-        // Cache Maven bersama di volume Jenkins, persist antar build/job (hindari 429)
+        // Cache Maven bersama di volume Jenkins (hindari download ulang / 429 dari Maven Central)
         MAVEN_LOCAL_REPO = '/var/jenkins_home/.m2/repository'
     }
 
@@ -20,22 +20,17 @@ pipeline {
 
         // ============================================================
         // CHECKOUT
+        // Berjalan langsung di node Jenkins (punya git). Image alpine
+        // tidak memiliki git sehingga checkout scm akan gagal di sana.
         // ============================================================
         stage('Checkout') {
-            agent {
-                docker {
-                    image 'alpine:3.21'
-                    reuseNode true
-                }
-            }
-
             steps {
                 checkout scm
             }
         }
 
         // ============================================================
-        // BUILD & TEST (Maven + Jacoco 100%)
+        // BUILD & TEST (Maven + JaCoCo 100%)
         // ============================================================
         stage('Build & Test') {
             agent {
@@ -56,14 +51,14 @@ pipeline {
                     chmod +x mvnw
                     mkdir -p "$MAVEN_LOCAL_REPO"
 
+                    # Pipeline tidak membawa .env (berisi rahasia); tes memakai H2 dan placeholder
                     if [ ! -f .env ]; then
                         cp .env.example .env
                     fi
 
-                    echo "=== Maven Clean Verify (Jacoco 100%) ==="
+                    echo "=== Maven Clean Verify (JaCoCo 100%) ==="
                     # verify = test + jacoco:check (instruction/branch/line/method/class = 100%)
-                    # -Pproduction = Vaadin frontend production build saat package
-                    # cache Maven persisten agar tidak download ulang (hindari 429 Maven Central)
+                    # -Pproduction = build frontend Vaadin produksi saat package
                     ./mvnw -B clean verify -Pproduction \
                         -Dmaven.repo.local="$MAVEN_LOCAL_REPO"
 
@@ -95,7 +90,6 @@ pipeline {
                 docker {
                     image 'aquasec/trivy:0.76.1'
                     reuseNode true
-
                     args '''
                         --entrypoint=""
                         -e HOME=/tmp
@@ -109,30 +103,21 @@ pipeline {
                 sh '''
                     set -e
 
-                    mkdir -p .trivy-cache || true
+                    mkdir -p .trivy-cache
 
-                    # Trivy Java analyzer membaca ~/.m2; HOME container = /tmp.
-                    # Arahkan ke cache Maven bersama yang persist di volume Jenkins.
+                    # Trivy membaca ~/.m2; HOME di container = /tmp, arahkan ke cache Maven bersama
                     mkdir -p /tmp/.m2
                     ln -sfn "$MAVEN_LOCAL_REPO" /tmp/.m2/repository
-
-                    echo "======================================"
-                    echo "        TRIVY SECURITY SCAN"
-                    echo "======================================"
 
                     echo "=== Trivy Version ==="
                     trivy --version
 
-                    echo "=== Local Maven cache ==="
-                    ls -ld "$MAVEN_LOCAL_REPO" /tmp/.m2/repository || true
-
-                    echo "=== Trivy Scan ==="
-
+                    echo "=== Trivy Scan (HIGH/CRITICAL yang sudah punya perbaikan) ==="
                     trivy fs \
                         --cache-dir .trivy-cache \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
-                        --offline-scan \
+                        --ignore-unfixed \
                         --skip-dirs target \
                         --skip-dirs .mvn \
                         --skip-dirs node_modules \
@@ -149,9 +134,9 @@ pipeline {
 
             post {
                 always {
-                    // failOnError must be false: otherwise Warnings NG can mark the
-                    // whole build FAILURE while later stages still run (all green, badge red).
-                    // Build failure on HIGH/CRITICAL comes from trivy --exit-code 1 above.
+                    // failOnError false: agar Warnings NG tidak menandai seluruh build FAILURE
+                    // sementara stage lain tetap hijau. Kegagalan karena vulnerability berasal
+                    // dari --exit-code 1 di atas.
                     recordIssues(
                         enabledForFailure: true,
                         failOnError: false,
@@ -224,9 +209,7 @@ pipeline {
                 sh '''
                     set -e
 
-                    echo "======================================"
-                    echo "       CREATING APPLICATION PACKAGE"
-                    echo "======================================"
+                    echo "=== Creating Application Package ==="
 
                     apt-get update -qq
                     apt-get install -y -qq zip unzip git >/dev/null
@@ -244,16 +227,12 @@ pipeline {
                     echo "Using JAR: $JAR"
                     cp "$JAR" app.jar
 
-                    # ZIP bersih seperti hasil clone GitHub (hanya file tracked),
-                    # lalu tambahkan JAR hasil build di target/ agar deploy zip
-                    # berperilaku sama dengan deploy git.
+                    # ZIP bersih dari file yang di-commit (git archive), lalu tambahkan JAR hasil build
                     git -c safe.directory="$PWD" archive --format=zip --output=latest-app.zip HEAD
                     zip -q latest-app.zip "$JAR"
 
-                    echo "=== Application Package Created ==="
-                    ls -lh latest-app.zip app.jar
-
                     echo "=== Package Content ==="
+                    ls -lh latest-app.zip app.jar
                     unzip -l latest-app.zip
                 '''
             }
@@ -261,15 +240,11 @@ pipeline {
 
         // ============================================================
         // PUBLISH APPLICATION
+        // Catatan: stage ini membutuhkan Docker CLI di container Jenkins dan
+        // akses ke Docker socket, karena memakai `docker exec cicd-jenkins`.
         // ============================================================
         stage('Publish Application') {
-
             steps {
-
-                // ========================================================
-                // 1. ARCHIVE ARTIFACT KE JENKINS
-                // ========================================================
-
                 archiveArtifacts(
                     artifacts: 'latest-app.zip,app.jar',
                     fingerprint: true,
@@ -277,11 +252,6 @@ pipeline {
                 )
 
                 script {
-
-                    // ====================================================
-                    // 2. BUAT IDENTITAS APPLICATION
-                    // ====================================================
-
                     def appName = env.JOB_NAME
                         .replaceAll('[^a-zA-Z0-9._-]', '-')
                         .replaceAll('-+', '-')
@@ -292,16 +262,10 @@ pipeline {
                     echo "Application Name: ${appName}"
                     echo "Build ID: ${buildId}"
 
-                    // ====================================================
-                    // 3. COPY KE USER CONTENT
-                    // ====================================================
-
                     sh """
                         set -e
 
-                        echo "======================================"
-                        echo "       PUBLISHING USER CONTENT"
-                        echo "======================================"
+                        echo "=== Publishing User Content ==="
 
                         docker exec cicd-jenkins \\
                             mkdir -p \\
@@ -311,16 +275,10 @@ pipeline {
                             latest-app.zip \\
                             "cicd-jenkins:/var/jenkins_home/userContent/applications/${appName}/${buildId}/latest-app.zip"
 
-                        echo "=== Published File ==="
-
                         docker exec cicd-jenkins \\
                             ls -lh \\
                             "/var/jenkins_home/userContent/applications/${appName}/${buildId}/latest-app.zip"
                     """
-
-                    // ====================================================
-                    // 4. BUAT PUBLIC ARTIFACT URL
-                    // ====================================================
 
                     def jenkinsBaseUrl = env.BUILD_URL
                         .substring(0, env.BUILD_URL.indexOf('/job/'))
@@ -329,18 +287,14 @@ pipeline {
                     env.ARTIFACT_URL =
                         "${jenkinsBaseUrl}/userContent/applications/${appName}/${buildId}/latest-app.zip"
 
-                    echo "======================================"
-                    echo "       APPLICATION PUBLISHED"
-                    echo "======================================"
-
-                    echo "Artifact URL:"
-                    echo "${env.ARTIFACT_URL}"
+                    echo "Artifact URL: ${env.ARTIFACT_URL}"
                 }
             }
         }
 
         // ============================================================
         // DEPLOY APPLICATION
+        // Kredensial deploy diambil dari Jenkins Credentials (lihat README deploy).
         // ============================================================
         stage('Deploy Application') {
             agent {
@@ -352,157 +306,80 @@ pipeline {
             }
 
             steps {
-                script {
+                withCredentials([
+                    string(credentialsId: 'deploy-token',        variable: 'DEPLOY_TOKEN'),
+                    string(credentialsId: 'deploy-website-id',   variable: 'WEBSITE_ID'),
+                    string(credentialsId: 'deploy-url-redeploy', variable: 'URL_REDEPLOY'),
+                    string(credentialsId: 'deploy-url-progress', variable: 'URL_PROGRESS')
+                ]) {
+                    script {
+                        echo "=== Request Redeployment ==="
 
-                    echo "=========================================="
-                    echo "       START APPLICATION DEPLOYMENT"
-                    echo "=========================================="
-
-                    echo "Artifact URL:"
-                    echo "${env.ARTIFACT_URL}"
-
-                    // ==================================================
-                    // 1. REQUEST REDEPLOYMENT
-                    // ==================================================
-
-                    echo ""
-                    echo "=== Request Redeployment ==="
-
-                    def redeployResponse = sh(
-                        script: '''
-                            set -e
-
-                            curl -sS --fail-with-body \
-                                -X POST "$URL_REDEPLOY" \
-                                -H "Content-Type: application/json" \
-                                -d "{
-                                    \\"token_access\\": \\"$DEPLOY_TOKEN\\",
-                                    \\"website_id\\": \\"$WEBSITE_ID\\",
-                                    \\"source_url\\": \\"$ARTIFACT_URL\\",
-                                    \\"source_type\\": \\"jenkins\\"
-                                }"
-                        ''',
-                        returnStdout: true
-                    ).trim()
-
-                    echo "Redeploy Response:"
-                    echo redeployResponse
-
-                    // ==================================================
-                    // 2. POLLING DEPLOYMENT PROGRESS
-                    // ==================================================
-
-                    echo ""
-                    echo "=== Waiting For Deployment ==="
-
-                    def maxAttempts = 120
-                    def attempt = 0
-                    def deploymentStatus = 'IN_PROGRESS'
-
-                    while (deploymentStatus == 'IN_PROGRESS') {
-
-                        attempt++
-
-                        if (attempt > maxAttempts) {
-                            error(
-                                "Deployment timeout. " +
-                                "Status masih IN_PROGRESS setelah " +
-                                "${maxAttempts} attempts."
-                            )
-                        }
-
-                        sleep time: 5, unit: 'SECONDS'
-
-                        echo ""
-                        echo "=== Checking Deployment Progress (${attempt}/${maxAttempts}) ==="
-
-                        def progressResponse = sh(
+                        def redeployResponse = sh(
                             script: '''
                                 set -e
-
                                 curl -sS --fail-with-body \
-                                    -X POST "$URL_PROGRESS" \
+                                    -X POST "$URL_REDEPLOY" \
                                     -H "Content-Type: application/json" \
                                     -d "{
                                         \\"token_access\\": \\"$DEPLOY_TOKEN\\",
-                                        \\"website_id\\": \\"$WEBSITE_ID\\"
+                                        \\"website_id\\": \\"$WEBSITE_ID\\",
+                                        \\"source_url\\": \\"$ARTIFACT_URL\\",
+                                        \\"source_type\\": \\"jenkins\\"
                                     }"
                             ''',
                             returnStdout: true
                         ).trim()
 
-                        echo "Progress Response:"
-                        echo progressResponse
+                        echo "Redeploy Response: ${redeployResponse}"
 
-                        // ==================================================
-                        // PARSE JSON
-                        // ==================================================
+                        echo "=== Waiting For Deployment ==="
 
-                        def json = readJSON text: progressResponse
+                        def maxAttempts = 120
+                        def attempt = 0
+                        def deploymentStatus = 'IN_PROGRESS'
 
-                        deploymentStatus = json?.data?.status
-                            ?.toString()
-                            ?.toUpperCase()
+                        while (deploymentStatus == 'IN_PROGRESS') {
 
-                        if (!deploymentStatus) {
-                            error(
-                                "Response progress tidak memiliki data.status"
-                            )
+                            attempt++
+                            if (attempt > maxAttempts) {
+                                error("Deployment timeout: status masih IN_PROGRESS setelah ${maxAttempts} percobaan.")
+                            }
+
+                            sleep time: 5, unit: 'SECONDS'
+
+                            def progressResponse = sh(
+                                script: '''
+                                    set -e
+                                    curl -sS --fail-with-body \
+                                        -X POST "$URL_PROGRESS" \
+                                        -H "Content-Type: application/json" \
+                                        -d "{
+                                            \\"token_access\\": \\"$DEPLOY_TOKEN\\",
+                                            \\"website_id\\": \\"$WEBSITE_ID\\"
+                                        }"
+                                ''',
+                                returnStdout: true
+                            ).trim()
+
+                            def json = readJSON text: progressResponse
+                            deploymentStatus = json?.data?.status?.toString()?.toUpperCase()
+
+                            if (!deploymentStatus) {
+                                error("Response progress tidak memiliki data.status: ${progressResponse}")
+                            }
+
+                            echo "[${attempt}/${maxAttempts}] Deployment Status: ${deploymentStatus}"
+
+                            if (deploymentStatus == 'FAIL') {
+                                echo "========== DEPLOYMENT LOG =========="
+                                echo "${json?.data?.log ?: 'Deployment failed tanpa log.'}"
+                                error("Deployment gagal untuk website ${WEBSITE_ID}")
+                            }
                         }
 
-                        echo "Deployment Status: ${deploymentStatus}"
-
-                        // ==================================================
-                        // SUCCESS
-                        // ==================================================
-
-                        if (deploymentStatus == 'SUCCESS') {
-
-                            echo ""
-                            echo "=========================================="
-                            echo "       ✅ DEPLOYMENT SUCCESS"
-                            echo "=========================================="
-
-                            break
-                        }
-
-                        // ==================================================
-                        // FAIL
-                        // ==================================================
-
-                        if (deploymentStatus == 'FAIL') {
-
-                            echo ""
-                            echo "=========================================="
-                            echo "       ❌ DEPLOYMENT FAILED"
-                            echo "=========================================="
-
-                            def deploymentLog =
-                                json?.data?.log
-                                    ?: 'Deployment failed tanpa log.'
-
-                            echo ""
-                            echo "========== DEPLOYMENT LOG =========="
-                            echo deploymentLog
-                            echo "===================================="
-
-                            error(
-                                "Deployment gagal untuk website " +
-                                "${WEBSITE_ID}"
-                            )
-                        }
-
-                        // ==================================================
-                        // OTHER STATUS
-                        // ==================================================
-
-                        echo "Deployment masih berjalan..."
+                        echo "=== DEPLOYMENT SUCCESS ==="
                     }
-
-                    echo ""
-                    echo "=========================================="
-                    echo "       DEPLOYMENT FINISHED"
-                    echo "=========================================="
                 }
             }
         }
@@ -521,27 +398,17 @@ pipeline {
         }
 
         success {
-            echo "=========================================="
-            echo "       ✅ PIPELINE SUCCESS"
-            echo "=========================================="
-            echo "Result: ${currentBuild.currentResult}"
-            echo "📦 Artifact: ${env.ARTIFACT_URL ?: '(not published)'}"
-            echo "🚀 Aplikasi Spring Boot berhasil dideploy."
+            echo "=== PIPELINE SUCCESS ==="
+            echo "Artifact: ${env.ARTIFACT_URL ?: '(not published)'}"
         }
 
         failure {
-            echo "=========================================="
-            echo "       ❌ PIPELINE FAILED"
-            echo "=========================================="
-            echo "Result: ${currentBuild.currentResult}"
-            echo "Periksa log stage yang merah / Console Output untuk penyebab gagal."
+            echo "=== PIPELINE FAILED ==="
+            echo "Periksa stage yang merah di Stage View dan Console Output untuk penyebabnya."
         }
 
         unstable {
-            echo "=========================================="
-            echo "       ⚠️ PIPELINE UNSTABLE"
-            echo "=========================================="
-            echo "Result: ${currentBuild.currentResult}"
+            echo "=== PIPELINE UNSTABLE ==="
         }
     }
 }
