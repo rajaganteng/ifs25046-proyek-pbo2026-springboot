@@ -1,0 +1,14 @@
+# Dipakai tes integrasi: H2 dalam mode PostgreSQL (tanpa server PostgreSQL).
+spring:
+  datasource:
+    url: jdbc:h2:mem:bimbingan_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+app:
+  upload-dir: target/test-uploads
+  ai:
+    endpoint: http://127.0.0.1:1/v1
+    key: test-key
+    model: test-model
