@@ -35,7 +35,7 @@ pipeline {
         }
 
         // ============================================================
-        // BUILD & TEST (Maven + Jacoco gate 75%/65%, selaras Sonar 80%)
+        // BUILD & TEST (Maven + Jacoco 100%)
         // ============================================================
         stage('Build & Test') {
             agent {
@@ -60,9 +60,8 @@ pipeline {
                         cp .env.example .env
                     fi
 
-                    echo "=== Maven Clean Verify (Jacoco gate 75%/65%) ==="
-                    # verify = test + jacoco:check (ambang di pom.xml: instruction/line/method 75%,
-                    # branch 65%, class 85%) agar setara SonarQube Quality Gate dan build bisa deploy
+                    echo "=== Maven Clean Verify (Jacoco 100%) ==="
+                    # verify = test + jacoco:check (instruction/branch/line/method/class = 100%)
                     # -Pproduction = Vaadin frontend production build saat package
                     # cache Maven persisten agar tidak download ulang (hindari 429 Maven Central)
                     ./mvnw -B clean verify -Pproduction \
