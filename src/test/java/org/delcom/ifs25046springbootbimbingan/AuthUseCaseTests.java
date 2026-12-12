@@ -59,7 +59,17 @@ class AuthUseCaseTests {
     @Test
     void loginRequiresCredentials() {
         assertThrows(ValidationException.class, () -> auth.login(null, "x"));
+        assertThrows(ValidationException.class, () -> auth.login(" ", "x"));
         assertThrows(ValidationException.class, () -> auth.login("a", ""));
+    }
+
+    @Test
+    void nullFieldsAreRejectedWithoutNullPointer() {
+        assertThrows(ValidationException.class, () -> auth.register(null, "password123", "Budi"));
+        assertThrows(ValidationException.class, () -> auth.register("budi", "password123", null));
+        assertThrows(ValidationException.class, () -> auth.login("budi", null));
+        assertThrows(ValidationException.class, () -> auth.ensureRootAdmin(null, "admin12345"));
+        assertThrows(ValidationException.class, () -> auth.ensureRootAdmin("admin", null));
     }
 
     @Test

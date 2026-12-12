@@ -100,6 +100,29 @@ class OpenAiThesisServiceTests {
     }
 
     @Test
+    void handlesNullAndFullyQualifiedEndpoints() {
+        reply = wrap("[{\"title\":\"A\",\"category\":\"B\",\"suggestedDays\":1,\"reason\":\"\"}]");
+        assertEquals(1, new OpenAiThesisService(endpoint() + "chat/completions", "sk-test", "m")
+                .generateSuggestions("p").size());
+        assertThrows(DomainException.class, () -> new OpenAiThesisService(null, "sk-test", "m")
+                .generateSuggestions("p"));
+        assertThrows(DomainException.class, () -> new OpenAiThesisService(endpoint(), null, "m")
+                .generateSuggestions("p"));
+    }
+
+    @Test
+    void interruptedRequestBecomesDomainException() {
+        reply = wrap("[]");
+        Thread.currentThread().interrupt();
+        try {
+            assertThrows(DomainException.class, () -> new OpenAiThesisService(endpoint(), "sk-test", "m")
+                    .generateSuggestions("p"));
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     void unreachableServerBecomesDomainException() {
         var service = new OpenAiThesisService("http://127.0.0.1:1/v1", "sk-test", "m");
         assertThrows(DomainException.class, () -> service.generateSuggestions("p"));

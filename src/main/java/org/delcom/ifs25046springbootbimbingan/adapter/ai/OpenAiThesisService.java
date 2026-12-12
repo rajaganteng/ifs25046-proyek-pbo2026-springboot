@@ -142,7 +142,7 @@ public class OpenAiThesisService implements IThesisAiService {
         return List.copyOf(suggestions);
     }
 
-    private static final class Json {
+    static final class Json {
         private final String source;
         private int index;
 

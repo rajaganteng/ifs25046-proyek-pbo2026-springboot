@@ -46,6 +46,9 @@ class UserUseCaseTests {
         var users = new UserUseCase(repo, TestFixtures.FAKE_HASHER);
         User student = repo.saveNew("budi", "h", "Budi", Role.USER);
         assertThrows(ValidationException.class, () -> users.updateProfile(student.getId(), " ", null));
+        assertThrows(ValidationException.class, () -> users.updateProfile(student.getId(), null, null));
+        users.updateProfile(student.getId(), "Budi", "");
+        assertEquals("h", repo.findById(student.getId()).orElseThrow().getPasswordHash());
         assertThrows(EntityNotFoundException.class, () -> users.updateProfile(99, "X", null));
     }
 

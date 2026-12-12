@@ -35,6 +35,7 @@ class DomainEntityTests {
     void labelsAreIndonesian() {
         assertEquals("Mahasiswa", Role.USER.label());
         assertEquals("Dosen / Koordinator", Role.ADMIN.label());
+        assertEquals("Bimbingan", ThesisStatus.BIMBINGAN.label());
         assertEquals("Revisi", ThesisStatus.REVISI.label());
         assertEquals("Sidang", ThesisStatus.SIDANG.label());
         assertEquals("Selesai", ThesisStatus.SELESAI.label());

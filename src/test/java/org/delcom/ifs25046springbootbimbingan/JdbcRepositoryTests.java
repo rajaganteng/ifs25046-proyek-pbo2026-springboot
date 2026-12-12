@@ -98,6 +98,7 @@ class JdbcRepositoryTests {
         assertFalse(theses.findBy(t -> t.userId() == owner.getId()).isEmpty());
         assertFalse(theses.findAll().isEmpty());
 
+        assertFalse(theses.deleteById(-1));
         assertTrue(theses.deleteById(saved.id()));
         assertTrue(theses.findById(saved.id()).isEmpty());
     }
@@ -115,6 +116,7 @@ class JdbcRepositoryTests {
         bimbingan.update(new Bimbingan(item.id(), thesis.id(), owner.getId(), BimbinganType.TATAP_MUKA,
                 60, "Catatan baru", null, item.createdAt()));
         assertEquals("Catatan baru", bimbingan.findById(item.id()).orElseThrow().note());
+        assertFalse(bimbingan.deleteById(-1));
         assertTrue(bimbingan.deleteById(item.id()));
         assertTrue(bimbingan.findAll().stream().noneMatch(b -> b.id() == item.id()));
 
@@ -123,6 +125,7 @@ class JdbcRepositoryTests {
         tasks.update(new RevisionTask(task.id(), thesis.id(), task.title(), TaskSource.AI, true, task.createdAt()));
         assertTrue(tasks.findById(task.id()).orElseThrow().done());
         assertEquals(1, tasks.findBy(t -> t.thesisId() == thesis.id()).size());
+        assertFalse(tasks.deleteById(-1));
         assertTrue(tasks.deleteById(task.id()));
         assertTrue(tasks.findAll().stream().noneMatch(t -> t.id() == task.id()));
     }

@@ -65,6 +65,11 @@ class ThesisUseCaseTests {
         assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", " ", 0, 0, null, null));
         assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", "s", 101, 0, null, null));
         assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", "s", 0, -1, null, null));
+        assertThrows(ValidationException.class, () -> useCase.create(owner, null, "c", "s", 0, 0, null, null));
+        assertThrows(ValidationException.class, () -> useCase.create(owner, "t", null, "s", 0, 0, null, null));
+        assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", null, 0, 0, null, null));
+        assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", "s", -1, 0, null, null));
+        assertThrows(ValidationException.class, () -> useCase.create(owner, "t", "c", "s", 0, 101, null, null));
     }
 
     @Test
@@ -90,6 +95,14 @@ class ThesisUseCaseTests {
         assertThrows(ValidationException.class, () -> useCase.updateProgress(other, thesis.id(), 50));
         assertThrows(ValidationException.class, () -> useCase.delete(other, thesis.id()));
         assertThrows(ValidationException.class, () -> useCase.update(other, thesis));
+    }
+
+    @Test
+    void updateValidatesChangedFields() {
+        Thesis thesis = create(owner, 10, 0, null);
+        Thesis blank = new Thesis(thesis.id(), owner.getId(), " ", "Bidang", "Dosen", 10, 0,
+                ThesisStatus.BIMBINGAN, null, null, LocalDateTime.now());
+        assertThrows(ValidationException.class, () -> useCase.update(owner, blank));
     }
 
     @Test
@@ -119,6 +132,9 @@ class ThesisUseCaseTests {
         create(owner, 80, 50, TODAY.plusDays(90));
         bimbingan.save(new Bimbingan(0, behind.id(), owner.getId(), BimbinganType.DARING, 60,
                 "catatan", null, LocalDateTime.now()));
+        Thesis foreign = create(other, 0, 0, null);
+        bimbingan.save(new Bimbingan(0, foreign.id(), other.getId(), BimbinganType.DARING, 60,
+                "catatan orang lain", null, LocalDateTime.now()));
         ThesisUseCase.Summary summary = useCase.summary(owner, TODAY);
         assertEquals(2, summary.totalTheses());
         assertEquals(1, summary.totalSessions());

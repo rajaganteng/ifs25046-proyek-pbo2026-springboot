@@ -110,9 +110,11 @@ Yang masih kerangka (perlu diisi sesuai §3.1):
   belum diisi. Ditandai `TODO`.
 - `BcryptPasswordHasher`, `AppConfig`, `App`, dan view Vaadin belum dikompilasi karena butuh Spring Boot 4.1.2
   dan Vaadin 25.3.4 (dependensi Maven). Jalankan `mvnw clean verify` untuk memverifikasi.
-- Tes view (Karibu) dan tes integrasi belum ditulis; JaCoCo 100% belum dicapai. Gate CI (`pom.xml`)
-  disetel sementara ke instruction/line/method 75%, branch 65%, class 85% agar build bisa lanjut ke
-  SonarQube dan deploy; naikkan bertahap menuju 100% sesuai dokumen.
+- Tes view Vaadin (Karibu) belum ditulis; karena itu `framework/view`, `framework/auth`, dan
+  composition root `config`/`App` dikecualikan dari coverage (sama di JaCoCo dan SonarQube).
+  Untuk kode terukur (domain, usecase, adapter, presenter, storage), gate `pom.xml` kini
+  instruction/branch/line/method/class = 100% dan `mvnw verify` melaporkan
+  "All coverage checks have been met".
 
 ## Keamanan
 

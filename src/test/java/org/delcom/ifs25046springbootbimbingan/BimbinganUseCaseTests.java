@@ -58,6 +58,8 @@ class BimbinganUseCaseTests {
                 () -> useCase.record(student, thesisId, null, 30, "x", null));
         assertThrows(ValidationException.class,
                 () -> useCase.record(student, thesisId, BimbinganType.DARING, 30, " ", null));
+        assertThrows(ValidationException.class,
+                () -> useCase.record(student, thesisId, BimbinganType.DARING, 30, null, null));
     }
 
     @Test
@@ -73,6 +75,15 @@ class BimbinganUseCaseTests {
         assertEquals(1, useCase.listForUser(admin, student.getId()).size());
         assertThrows(ValidationException.class, () -> useCase.listForUser(student, student.getId()));
         assertThrows(ValidationException.class, () -> useCase.delete(admin, item.id()));
+    }
+
+    @Test
+    void adminFiltersSessionsByThesisAndUser() {
+        int otherThesisId = thesisUseCase.create(student, "Judul Lain", "Bidang", "Dosen", 0, 0, null, null).id();
+        useCase.record(student, otherThesisId, BimbinganType.DARING, 30, "catatan lain", null);
+        assertTrue(useCase.listForThesis(admin, thesisId).isEmpty());
+        assertEquals(1, useCase.listForUser(admin, student.getId()).size());
+        assertTrue(useCase.listForUser(admin, 99).isEmpty());
     }
 
     @Test

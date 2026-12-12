@@ -124,6 +124,7 @@
                             <excludes>
                                 <exclude>**/framework/view/**</exclude>
                                 <exclude>**/framework/auth/**</exclude>
+                                <exclude>**/config/**</exclude>
                                 <exclude>**/App.class</exclude>
                             </excludes>
                         </configuration>
@@ -138,6 +139,7 @@
                             <excludes>
                                 <exclude>**/framework/view/**</exclude>
                                 <exclude>**/framework/auth/**</exclude>
+                                <exclude>**/config/**</exclude>
                                 <exclude>**/App.class</exclude>
                             </excludes>
                         </configuration>
@@ -152,13 +154,13 @@
                             <excludes>
                                 <exclude>**/framework/view/**</exclude>
                                 <exclude>**/framework/auth/**</exclude>
+                                <exclude>**/config/**</exclude>
                                 <exclude>**/App.class</exclude>
                             </excludes>
                             <!--
-                                Ambang disamakan dengan SonarQube Quality Gate (80%) agar
-                                stage Build & Test tidak memblokir deploy. Nilai 100% tidak
-                                realistis untuk view Vaadin; exclusions di bawah tetap dipakai.
-                                Naikkan kembali bertahap ketika coverage membaik.
+                                Gate 100% untuk seluruh kode terukur. View Vaadin, auth,
+                                dan composition root (config/App) dikecualikan karena
+                                tidak diuji unit; exclusion harus sama dengan SonarQube.
                             -->
                             <rules>
                                 <rule>
@@ -167,27 +169,27 @@
                                         <limit>
                                             <counter>INSTRUCTION</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.75</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                         <limit>
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.65</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.75</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                         <limit>
                                             <counter>METHOD</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.75</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                         <limit>
                                             <counter>CLASS</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.85</minimum>
+                                            <minimum>1.00</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
