@@ -37,7 +37,7 @@ public class FileStorage {
         };
         String fileName = UUID.randomUUID() + extension;
         try (InputStream input = content) {
-            Path target = root.resolve(fileName).normalize();
+            Path target = safePath(fileName);
             byte[] data = input.readNBytes((int) MAX_FILE_SIZE + 1);
             if (data.length == 0 || data.length > MAX_FILE_SIZE || data.length != size) {
                 throw new IllegalArgumentException("Ukuran gambar tidak valid");
@@ -53,14 +53,20 @@ public class FileStorage {
         if (fileName == null || fileName.isBlank()) {
             return;
         }
-        Path target = root.resolve(fileName).normalize();
-        if (!target.startsWith(root) || target.equals(root)) {
-            throw new IllegalArgumentException("Path file tidak valid");
-        }
+        Path target = safePath(fileName);
         try {
             Files.deleteIfExists(target);
         } catch (IOException ex) {
             throw new UncheckedIOException("Gagal menghapus gambar", ex);
         }
+    }
+
+    /** Semua akses berkas lewat sini: path wajib tetap di dalam folder upload. */
+    private Path safePath(String fileName) {
+        Path target = root.resolve(fileName).normalize();
+        if (!target.startsWith(root) || target.equals(root)) {
+            throw new IllegalArgumentException("Path file tidak valid");
+        }
+        return target;
     }
 }

@@ -14,8 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Halaman login HTML murni di "/login" (form sudah jadi dari server, tidak butuh JavaScript).
@@ -53,7 +51,7 @@ public class LoginController extends OncePerRequestFilter {
         if ("POST".equalsIgnoreCase(request.getMethod())) {
             handleLogin(request, response);
         } else {
-            renderForm(request, response);
+            renderForm(response, null);
         }
     }
 
@@ -61,16 +59,17 @@ public class LoginController extends OncePerRequestFilter {
         try {
             User user = authUseCase.login(request.getParameter("username"), request.getParameter("password"));
             HttpSession session = request.getSession(true);
+            // Ganti ID sesi setelah login agar penyerang tidak bisa memakai ID sesi lama (session fixation).
+            request.changeSessionId();
             session.setAttribute(AuthSession.USER_ID_KEY, user.getId());
             response.sendRedirect(request.getContextPath() + "/");
         } catch (DomainException ex) {
-            String message = URLEncoder.encode(ex.getMessage(), StandardCharsets.UTF_8);
-            response.sendRedirect(request.getContextPath() + LOGIN_PATH + "?error=" + message);
+            // Pesan error langsung dirender; tidak ada input pengguna yang dipantulkan ke URL atau HTML.
+            renderForm(response, ex.getMessage());
         }
     }
 
-    private void renderForm(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String error = request.getParameter("error");
+    private void renderForm(HttpServletResponse response, String error) throws IOException {
         String errorBlock = error == null || error.isBlank()
                 ? ""
                 : "<p class=\"error\" id=\"login-error\">" + escape(error) + "</p>";
@@ -131,11 +130,6 @@ public class LoginController extends OncePerRequestFilter {
                 </body>
                 </html>
                 """.formatted(errorBlock);
-    }
-
-    private static boolean isLoggedIn(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        return session != null && session.getAttribute(AuthSession.USER_ID_KEY) != null;
     }
 
     private static String escape(String text) {
