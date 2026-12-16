@@ -12,10 +12,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public class JdbcRevisionTaskRepository implements IRevisionTaskRepository {
-    private static final String SELECT_ALL = """
-            SELECT id, thesis_id, title, source, done, created_at FROM revision_tasks ORDER BY done, id""";
-    private static final String SELECT_BY_ID = """
-            SELECT id, thesis_id, title, source, done, created_at FROM revision_tasks WHERE id = ?""";
+    private static final String SELECT = "SELECT id, thesis_id, title, source, done, created_at FROM revision_tasks";
     private final DataSource dataSource;
 
     public JdbcRevisionTaskRepository(DataSource dataSource) {
@@ -24,12 +21,12 @@ public class JdbcRevisionTaskRepository implements IRevisionTaskRepository {
 
     @Override
     public List<RevisionTask> findAll() {
-        return JdbcSupport.query(dataSource, SELECT_ALL, JdbcRevisionTaskRepository::map);
+        return JdbcSupport.query(dataSource, SELECT + " ORDER BY done, id", JdbcRevisionTaskRepository::map);
     }
 
     @Override
     public Optional<RevisionTask> findById(Integer id) {
-        return JdbcSupport.query(dataSource, SELECT_BY_ID, JdbcRevisionTaskRepository::map, id)
+        return JdbcSupport.query(dataSource, SELECT + " WHERE id = ?", JdbcRevisionTaskRepository::map, id)
                 .stream().findFirst();
     }
 

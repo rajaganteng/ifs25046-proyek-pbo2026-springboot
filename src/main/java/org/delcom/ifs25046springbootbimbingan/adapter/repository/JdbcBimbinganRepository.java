@@ -12,12 +12,8 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public class JdbcBimbinganRepository implements IBimbinganRepository {
-    private static final String SELECT_ALL = """
-            SELECT id, thesis_id, user_id, type, duration_minutes, note, proof_path, created_at
-            FROM bimbingan ORDER BY created_at DESC, id DESC""";
-    private static final String SELECT_BY_ID = """
-            SELECT id, thesis_id, user_id, type, duration_minutes, note, proof_path, created_at
-            FROM bimbingan WHERE id = ?""";
+    private static final String SELECT =
+            "SELECT id, thesis_id, user_id, type, duration_minutes, note, proof_path, created_at FROM bimbingan";
     private final DataSource dataSource;
 
     public JdbcBimbinganRepository(DataSource dataSource) {
@@ -26,12 +22,12 @@ public class JdbcBimbinganRepository implements IBimbinganRepository {
 
     @Override
     public List<Bimbingan> findAll() {
-        return JdbcSupport.query(dataSource, SELECT_ALL, JdbcBimbinganRepository::map);
+        return JdbcSupport.query(dataSource, SELECT + " ORDER BY created_at DESC, id DESC", JdbcBimbinganRepository::map);
     }
 
     @Override
     public Optional<Bimbingan> findById(Integer id) {
-        return JdbcSupport.query(dataSource, SELECT_BY_ID, JdbcBimbinganRepository::map, id)
+        return JdbcSupport.query(dataSource, SELECT + " WHERE id = ?", JdbcBimbinganRepository::map, id)
                 .stream().findFirst();
     }
 
