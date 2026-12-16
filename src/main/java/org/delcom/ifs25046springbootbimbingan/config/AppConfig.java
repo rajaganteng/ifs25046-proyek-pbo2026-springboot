@@ -113,7 +113,7 @@ public class AppConfig {
     public ApplicationRunner seedRootAdmin(
             AuthUseCase authUseCase,
             @Value("${app.root-username:admin}") String username,
-            @Value("${app.root-password:admin12345}") String password) {
+            @Value("${app.root-password:}") String password) {
         return args -> authUseCase.ensureRootAdmin(username, password);
     }
 

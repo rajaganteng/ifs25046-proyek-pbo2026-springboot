@@ -12,8 +12,12 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public class JdbcThesisRepository implements IThesisRepository {
-    private static final String COLUMNS =
-            "id, user_id, title, category, supervisor, progress, min_progress, status, deadline, cover_path, updated_at";
+    private static final String SELECT_ALL = """
+            SELECT id, user_id, title, category, supervisor, progress, min_progress, status, deadline, cover_path, updated_at
+            FROM theses ORDER BY updated_at DESC, id DESC""";
+    private static final String SELECT_BY_ID = """
+            SELECT id, user_id, title, category, supervisor, progress, min_progress, status, deadline, cover_path, updated_at
+            FROM theses WHERE id = ?""";
     private final DataSource dataSource;
 
     public JdbcThesisRepository(DataSource dataSource) {
@@ -22,14 +26,13 @@ public class JdbcThesisRepository implements IThesisRepository {
 
     @Override
     public List<Thesis> findAll() {
-        return JdbcSupport.query(dataSource, "SELECT " + COLUMNS + " FROM theses ORDER BY updated_at DESC, id DESC",
-                JdbcThesisRepository::map);
+        return JdbcSupport.query(dataSource, SELECT_ALL, JdbcThesisRepository::map);
     }
 
     @Override
     public Optional<Thesis> findById(Integer id) {
-        return JdbcSupport.query(dataSource, "SELECT " + COLUMNS + " FROM theses WHERE id = ?",
-                JdbcThesisRepository::map, id).stream().findFirst();
+        return JdbcSupport.query(dataSource, SELECT_BY_ID, JdbcThesisRepository::map, id)
+                .stream().findFirst();
     }
 
     @Override

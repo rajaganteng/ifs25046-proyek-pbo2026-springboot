@@ -28,7 +28,7 @@ server:
 
 app:
   root-username: ${ROOT_USERNAME:admin}
-  root-password: ${ROOT_PASSWORD:admin12345}
+  root-password: ${ROOT_PASSWORD:}
   upload-dir: ${UPLOAD_DIR:uploads}
   ai:
     endpoint: ${OPENAI_ENDPOINT:}
